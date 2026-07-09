@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 const DefaultBasePath = "/sys/fs/cgroup"
@@ -102,6 +103,48 @@ func (c *CGroup) Remove() error {
 
 func (c *CGroup) RemoveAll() error {
 	return os.RemoveAll(c.Path)
+}
+
+func (c *CGroup) GetMemoryPeak() (uint64, error) {
+	peakPath := filepath.Join(c.Path, "memory.peak")
+	fmt.Println("peakPath:", peakPath)
+	if _, err := os.Stat(peakPath); os.IsNotExist(err) {
+		peakPath = filepath.Join(c.Path, "memory.current")
+	}
+
+	data, err := os.ReadFile(peakPath)
+	if err != nil {
+		fmt.Println("read file error:", err.Error())
+		return 0, err
+	}
+
+	var peak uint64
+	_, err = fmt.Sscanf(string(data), "%d", &peak)
+	return peak, err
+}
+
+func (c *CGroup) CheckOOM() bool {
+	data, err := os.ReadFile(filepath.Join(c.Path, "memory.events"))
+	if err != nil {
+		return false
+	}
+
+	lines := strings.Split(string(data), "\n")
+
+	for _, line := range lines {
+		var key string
+		var value uint64
+
+		if _, err := fmt.Sscanf(line, "%s %d", &key, &value); err != nil {
+			continue
+		}
+
+		if key == "oom_kill" && value > 0 {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (c *CGroup) write(file string, value string) error {
