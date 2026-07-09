@@ -107,14 +107,12 @@ func (c *CGroup) RemoveAll() error {
 
 func (c *CGroup) GetMemoryPeak() (uint64, error) {
 	peakPath := filepath.Join(c.Path, "memory.peak")
-	fmt.Println("peakPath:", peakPath)
 	if _, err := os.Stat(peakPath); os.IsNotExist(err) {
 		peakPath = filepath.Join(c.Path, "memory.current")
 	}
 
 	data, err := os.ReadFile(peakPath)
 	if err != nil {
-		fmt.Println("read file error:", err.Error())
 		return 0, err
 	}
 
